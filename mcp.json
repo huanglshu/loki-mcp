@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "lokiserver": {
+      "command": "path/to/loki-mcp-server",
+      "args": [],
+      "env": {
+        "LOKI_URL": "http://localhost:3100",
+        "LOKI_ORG_ID": "your-default-org-id",
+        "LOKI_USERNAME": "your-username",
+        "LOKI_PASSWORD": "your-password",
+        "LOKI_TOKEN": "your-bearer-token"
+      },
+      "disabled": false,
+      "autoApprove": ["loki_query"]
+    }
+  }
+}
