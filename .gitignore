@@ -35,3 +35,4 @@ Thumbs.db
 # Binary output
 /loki-mcp-server
 /loki-mcp-client
+/loki-mcp-server.exe
