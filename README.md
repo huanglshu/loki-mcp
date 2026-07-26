@@ -181,13 +181,35 @@ The project includes a complete Docker Compose setup to test Loki queries locall
 
 4. Access the Grafana UI at http://localhost:3000 to explore logs visually.
 
+## Transport Modes
+
+The server supports multiple transports, selected via the `TRANSPORT` environment variable:
+
+| Value | Behavior |
+|-------|----------|
+| `stdio` (default) | stdin/stdout only — for Claude Desktop and other MCP clients |
+| `http` | HTTP only (SSE + Streamable HTTP) |
+| `all` | Both stdio and HTTP |
+
+```bash
+# stdio only (default)
+./loki-mcp-server
+
+# or explicitly
+TRANSPORT=stdio ./loki-mcp-server
+
+# HTTP only
+TRANSPORT=http PORT=8080 ./loki-mcp-server
+
+# both
+TRANSPORT=all PORT=8080 ./loki-mcp-server
+```
+
 ## Server-Sent Events (SSE) Support
 
-The server now supports two modes of communication:
-1. Standard input/output (stdin/stdout) following the Model Context Protocol (MCP)
-2. HTTP Server with Server-Sent Events (SSE) endpoint for integration with tools like n8n
+When `TRANSPORT` is `http` or `all`, the server exposes HTTP endpoints for integration with tools like n8n.
 
-The default port for the HTTP server is 8080, but can be configured using the `SSE_PORT` environment variable.
+The default port for the HTTP server is 8080, configured via the `PORT` environment variable.
 
 ### Server Endpoints
 

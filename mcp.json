@@ -4,6 +4,7 @@
       "command": "path/to/loki-mcp-server",
       "args": [],
       "env": {
+        "TRANSPORT": "stdio",
         "LOKI_URL": "http://localhost:3100",
         "LOKI_ORG_ID": "your-default-org-id",
         "LOKI_USERNAME": "your-username",

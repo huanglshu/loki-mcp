@@ -38,36 +38,59 @@ func main() {
 	lokiLabelValuesTool := handlers.NewLokiLabelValuesTool()
 	s.AddTool(lokiLabelValuesTool, handlers.HandleLokiLabelValues)
 
-	// Get port from environment variable or use default
+	// TRANSPORT controls which transports to start:
+	//   stdio  - stdin/stdout only (default for MCP clients like Claude Desktop)
+	//   http   - HTTP/SSE + Streamable HTTP only
+	//   all    - both stdio and HTTP (previous default behavior)
+	transport := os.Getenv("TRANSPORT")
+	if transport == "" {
+		transport = "stdio"
+	}
+
+	switch transport {
+	case "stdio":
+		log.Println("Starting stdio server")
+		if err := server.ServeStdio(s); err != nil {
+			log.Fatalf("Stdio server error: %v", err)
+		}
+	case "http", "all":
+		startHTTPServer(s)
+
+		if transport == "all" {
+			go func() {
+				log.Println("Starting stdio server")
+				if err := server.ServeStdio(s); err != nil {
+					log.Printf("Stdio server error: %v", err)
+				}
+			}()
+		}
+
+		stop := make(chan os.Signal, 1)
+		signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
+		<-stop
+		log.Println("Shutting down servers...")
+	default:
+		log.Fatalf("Unknown TRANSPORT %q (expected: stdio, http, or all)", transport)
+	}
+}
+
+func startHTTPServer(s *server.MCPServer) {
 	port := os.Getenv("PORT")
 	if port == "" {
 		port = "8080"
 	}
 
-	// Create SSE server for legacy SSE connections
 	sseServer := server.NewSSEServer(s,
 		server.WithSSEEndpoint("/sse"),
 		server.WithMessageEndpoint("/mcp"),
 	)
-
-	// Create Streamable HTTP server
 	streamableServer := server.NewStreamableHTTPServer(s)
 
-	// Create a multiplexer to handle both protocols on the same port
 	mux := http.NewServeMux()
+	mux.Handle("/sse", sseServer)
+	mux.Handle("/mcp", sseServer)
+	mux.Handle("/stream", streamableServer)
 
-	// Register SSE endpoints (legacy support)
-	mux.Handle("/sse", sseServer) // SSE event stream
-	mux.Handle("/mcp", sseServer) // SSE message endpoint
-
-	// Register Streamable HTTP endpoint
-	mux.Handle("/stream", streamableServer) // Streamable HTTP endpoint
-
-	// Create a channel to handle shutdown signals
-	stop := make(chan os.Signal, 1)
-	signal.Notify(stop, os.Interrupt, syscall.SIGTERM)
-
-	// Start unified HTTP server
 	go func() {
 		addr := fmt.Sprintf(":%s", port)
 		log.Printf("Starting unified MCP server on http://localhost%s", addr)
@@ -79,16 +102,4 @@ func main() {
 			log.Fatalf("HTTP server error: %v", err)
 		}
 	}()
-
-	// For backward compatibility, also serve via stdio
-	go func() {
-		log.Println("Starting stdio server")
-		if err := server.ServeStdio(s); err != nil {
-			log.Printf("Stdio server error: %v", err)
-		}
-	}()
-
-	// Wait for interrupt signal
-	<-stop
-	log.Println("Shutting down servers...")
 }

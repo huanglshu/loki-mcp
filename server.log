@@ -1,0 +1,6 @@
+{"level":30,"time":1785002041758,"pid":23672,"hostname":"DESKTOP-GEJUDML","msg":"config>{\"host\":\"172.30.60.139\",\"user\":\"root\",\"password\":\"******\",\"database\":\"sukedeng_sit\",\"port\":8001}"}
+{"level":30,"time":1785002041758,"pid":23672,"hostname":"DESKTOP-GEJUDML","msg":"MySQL MCP server running on stdio"}
+{"level":30,"time":1785074254647,"pid":8308,"hostname":"DESKTOP-GEJUDML","msg":"config>{\"host\":\"172.30.60.139\",\"user\":\"root\",\"password\":\"******\",\"database\":\"sukedeng_sit\",\"port\":8001}"}
+{"level":30,"time":1785074254648,"pid":8308,"hostname":"DESKTOP-GEJUDML","msg":"MySQL MCP server running on stdio"}
+{"level":30,"time":1785076754985,"pid":17252,"hostname":"DESKTOP-GEJUDML","msg":"config>{\"host\":\"172.30.60.139\",\"user\":\"root\",\"password\":\"******\",\"database\":\"sukedeng_sit\",\"port\":8001}"}
+{"level":30,"time":1785076754985,"pid":17252,"hostname":"DESKTOP-GEJUDML","msg":"MySQL MCP server running on stdio"}
