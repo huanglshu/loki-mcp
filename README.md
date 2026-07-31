@@ -58,9 +58,9 @@ The `loki_query` tool allows you to query Grafana Loki log data:
 
 - Optional parameters:
   - `url`: The Loki server URL (default: from LOKI_URL environment variable or http://localhost:3100)
-  - `start`: Start time for the query (default: 1h ago)
+  - `start`: Start time for the query (default: from LOKI_DEFAULT_START environment variable or -1h)
   - `end`: End time for the query (default: now)
-  - `limit`: Maximum number of entries to return (default: 100)
+  - `limit`: Maximum number of entries to return (default: from LOKI_DEFAULT_LIMIT environment variable or 100)
   - `org`: Organization ID for the query (sent as X-Scope-OrgID header)
 
 #### Environment Variables
@@ -72,6 +72,8 @@ The Loki query tool supports the following environment variables:
 - `LOKI_USERNAME`: Default username for basic authentication if not specified in the request
 - `LOKI_PASSWORD`: Default password for basic authentication if not specified in the request
 - `LOKI_TOKEN`: Default bearer token for authentication if not specified in the request
+- `LOKI_DEFAULT_START`: Default query start time if not specified in the request (examples: `-30m`, `-2h`, `-24h`; default: `-1h`)
+- `LOKI_DEFAULT_LIMIT`: Default maximum number of log entries if not specified in the request (default: `100`)
 
 **Security Note**: When using authentication environment variables, be careful not to expose sensitive credentials in logs or configuration files. Consider using token-based authentication over username/password when possible.
 
@@ -107,11 +109,19 @@ export LOKI_URL="http://localhost:3100"
 export LOKI_TOKEN="your-bearer-token"
 ./loki-mcp-client loki_query "{job=\"varlogs\"}"
 
+# Using default query start time and limit:
+export LOKI_URL="http://localhost:3100"
+export LOKI_DEFAULT_START="-30m"
+export LOKI_DEFAULT_LIMIT="50"
+./loki-mcp-client loki_query "{job=\"varlogs\"}"
+
 # Using all environment variables together:
 export LOKI_URL="http://localhost:3100"
 export LOKI_ORG_ID="tenant-123"
 export LOKI_USERNAME="admin"
 export LOKI_PASSWORD="password"
+export LOKI_DEFAULT_START="-2h"
+export LOKI_DEFAULT_LIMIT="200"
 ./loki-mcp-client loki_query "{job=\"varlogs\"}"
 
 # Using org parameter for multi-tenant setups:
@@ -324,7 +334,9 @@ Or create your own configuration:
         "LOKI_ORG_ID": "your-default-org-id",
         "LOKI_USERNAME": "your-username",
         "LOKI_PASSWORD": "your-password",
-        "LOKI_TOKEN": "your-bearer-token"
+        "LOKI_TOKEN": "your-bearer-token",
+        "LOKI_DEFAULT_START": "-30m",
+        "LOKI_DEFAULT_LIMIT": "50"
       },
       "disabled": false,
       "autoApprove": ["loki_query"]
@@ -374,8 +386,10 @@ The key is to naturally mention any specific parameters in your request - the AI
 - `LOKI_ORG_ID` for the organization ID  
 - `LOKI_USERNAME` and `LOKI_PASSWORD` for basic authentication
 - `LOKI_TOKEN` for bearer token authentication
+- `LOKI_DEFAULT_START` for the default query time range start (for example `-30m`)
+- `LOKI_DEFAULT_LIMIT` for the default max number of returned log lines
 
-This makes it very convenient to set up default connection parameters once and then use natural language queries without having to specify authentication details every time.
+This makes it very convenient to set up default connection and query parameters once and then use natural language queries without having to specify authentication details, time range, or limit every time.
 
 ## Using with Cursor
 
@@ -394,6 +408,8 @@ Docker configuration:
                "-e", "LOKI_USERNAME=your-username",
                "-e", "LOKI_PASSWORD=your-password",
                "-e", "LOKI_TOKEN=your-bearer-token",
+               "-e", "LOKI_DEFAULT_START=-30m",
+               "-e", "LOKI_DEFAULT_LIMIT=50",
                "loki-mcp-server:latest"]
     }
   }

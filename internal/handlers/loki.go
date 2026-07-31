@@ -57,8 +57,20 @@ const EnvLokiPassword = "LOKI_PASSWORD"
 // Environment variable name for Loki Token
 const EnvLokiToken = "LOKI_TOKEN"
 
+// Environment variable name for default query start time
+const EnvLokiDefaultStart = "LOKI_DEFAULT_START"
+
+// Environment variable name for default query limit
+const EnvLokiDefaultLimit = "LOKI_DEFAULT_LIMIT"
+
 // Default Loki URL when environment variable is not set
 const DefaultLokiURL = "http://localhost:3100"
+
+// Default query start time when environment variable is not set
+const DefaultStart = "-1h"
+
+// Default query limit when environment variable is not set
+const DefaultLimit = 100
 
 // LokiLabelsResult represents the structure of Loki label names response
 type LokiLabelsResult struct {
@@ -72,6 +84,34 @@ type LokiLabelValuesResult struct {
 	Status string   `json:"status"`
 	Data   []string `json:"data"`
 	Error  string   `json:"error,omitempty"`
+}
+
+// getDefaultStart returns the configured default start time string.
+func getDefaultStart() string {
+	if start := os.Getenv(EnvLokiDefaultStart); start != "" {
+		return start
+	}
+	return DefaultStart
+}
+
+// getDefaultLimit returns the configured default query limit.
+func getDefaultLimit() int {
+	if limitStr := os.Getenv(EnvLokiDefaultLimit); limitStr != "" {
+		if limit, err := strconv.Atoi(limitStr); err == nil && limit > 0 {
+			return limit
+		}
+	}
+	return DefaultLimit
+}
+
+// resolveDefaultStartUnix parses the configured default start time into a unix timestamp.
+func resolveDefaultStartUnix() int64 {
+	startStr := getDefaultStart()
+	startTime, err := parseTime(startStr)
+	if err != nil {
+		startTime, _ = parseTime(DefaultStart)
+	}
+	return startTime.Unix()
 }
 
 // NewLokiQueryTool creates and returns a tool for querying Grafana Loki
@@ -89,6 +129,9 @@ func NewLokiQueryTool() mcp.Tool {
 	username := os.Getenv(EnvLokiUsername)
 	password := os.Getenv(EnvLokiPassword)
 	token := os.Getenv(EnvLokiToken)
+
+	defaultStart := getDefaultStart()
+	defaultLimit := getDefaultLimit()
 
 	return mcp.NewTool("loki_query",
 		mcp.WithDescription("Run a query against Grafana Loki"),
@@ -110,13 +153,16 @@ func NewLokiQueryTool() mcp.Tool {
 			mcp.Description(fmt.Sprintf("Bearer token for authentication (default: %s from %s env var)", token, EnvLokiToken)),
 		),
 		mcp.WithString("start",
-			mcp.Description("Start time for the query (default: 1h ago)"),
+			mcp.Description(fmt.Sprintf("Start time for the query (default: %s from %s env var)", defaultStart, EnvLokiDefaultStart)),
+			mcp.DefaultString(defaultStart),
 		),
 		mcp.WithString("end",
 			mcp.Description("End time for the query (default: now)"),
+			mcp.DefaultString("now"),
 		),
 		mcp.WithNumber("limit",
-			mcp.Description("Maximum number of entries to return (default: 100)"),
+			mcp.Description(fmt.Sprintf("Maximum number of entries to return (default: %d from %s env var)", defaultLimit, EnvLokiDefaultLimit)),
+			mcp.DefaultNumber(float64(defaultLimit)),
 		),
 		mcp.WithString("org",
 			mcp.Description(fmt.Sprintf("Organization ID for the query (default: %s from %s env var)", orgID, EnvLokiOrgID)),
@@ -173,10 +219,10 @@ func HandleLokiQuery(ctx context.Context, request mcp.CallToolRequest) (*mcp.Cal
 		orgID = os.Getenv(EnvLokiOrgID)
 	}
 
-	// Set defaults for optional parameters
-	start := time.Now().Add(-1 * time.Hour).Unix()
+	// Set defaults for optional parameters from env or built-in defaults
+	start := resolveDefaultStartUnix()
 	end := time.Now().Unix()
-	limit := 100
+	limit := getDefaultLimit()
 
 	// Override defaults if parameters are provided
 	if startStr, ok := args["start"].(string); ok && startStr != "" {
@@ -195,7 +241,7 @@ func HandleLokiQuery(ctx context.Context, request mcp.CallToolRequest) (*mcp.Cal
 		end = endTime.Unix()
 	}
 
-	if limitVal, ok := args["limit"].(float64); ok {
+	if limitVal, ok := args["limit"].(float64); ok && limitVal > 0 {
 		limit = int(limitVal)
 	}
 
@@ -477,6 +523,7 @@ func NewLokiLabelNamesTool() mcp.Tool {
 	password := os.Getenv(EnvLokiPassword)
 	token := os.Getenv(EnvLokiToken)
 	orgID := os.Getenv(EnvLokiOrgID)
+	defaultStart := getDefaultStart()
 
 	return mcp.NewTool("loki_label_names",
 		mcp.WithDescription("Get all label names from Grafana Loki"),
@@ -494,10 +541,12 @@ func NewLokiLabelNamesTool() mcp.Tool {
 			mcp.Description(fmt.Sprintf("Bearer token for authentication (default: %s from %s env var)", token, EnvLokiToken)),
 		),
 		mcp.WithString("start",
-			mcp.Description("Start time for the query (default: 1h ago)"),
+			mcp.Description(fmt.Sprintf("Start time for the query (default: %s from %s env var)", defaultStart, EnvLokiDefaultStart)),
+			mcp.DefaultString(defaultStart),
 		),
 		mcp.WithString("end",
 			mcp.Description("End time for the query (default: now)"),
+			mcp.DefaultString("now"),
 		),
 		mcp.WithString("org",
 			mcp.Description(fmt.Sprintf("Organization ID for the query (default: %s from %s env var)", orgID, EnvLokiOrgID)),
@@ -522,6 +571,7 @@ func NewLokiLabelValuesTool() mcp.Tool {
 	password := os.Getenv(EnvLokiPassword)
 	token := os.Getenv(EnvLokiToken)
 	orgID := os.Getenv(EnvLokiOrgID)
+	defaultStart := getDefaultStart()
 
 	return mcp.NewTool("loki_label_values",
 		mcp.WithDescription("Get all values for a specific label from Grafana Loki"),
@@ -543,10 +593,12 @@ func NewLokiLabelValuesTool() mcp.Tool {
 			mcp.Description(fmt.Sprintf("Bearer token for authentication (default: %s from %s env var)", token, EnvLokiToken)),
 		),
 		mcp.WithString("start",
-			mcp.Description("Start time for the query (default: 1h ago)"),
+			mcp.Description(fmt.Sprintf("Start time for the query (default: %s from %s env var)", defaultStart, EnvLokiDefaultStart)),
+			mcp.DefaultString(defaultStart),
 		),
 		mcp.WithString("end",
 			mcp.Description("End time for the query (default: now)"),
+			mcp.DefaultString("now"),
 		),
 		mcp.WithString("org",
 			mcp.Description(fmt.Sprintf("Organization ID for the query (default: %s from %s env var)", orgID, EnvLokiOrgID)),
@@ -598,8 +650,8 @@ func HandleLokiLabelNames(ctx context.Context, request mcp.CallToolRequest) (*mc
 		orgID = os.Getenv(EnvLokiOrgID)
 	}
 
-	// Set defaults for optional parameters
-	start := time.Now().Add(-1 * time.Hour).Unix()
+	// Set defaults for optional parameters from env or built-in defaults
+	start := resolveDefaultStartUnix()
 	end := time.Now().Unix()
 
 	// Override defaults if parameters are provided
@@ -687,8 +739,8 @@ func HandleLokiLabelValues(ctx context.Context, request mcp.CallToolRequest) (*m
 		orgID = os.Getenv(EnvLokiOrgID)
 	}
 
-	// Set defaults for optional parameters
-	start := time.Now().Add(-1 * time.Hour).Unix()
+	// Set defaults for optional parameters from env or built-in defaults
+	start := resolveDefaultStartUnix()
 	end := time.Now().Unix()
 
 	// Override defaults if parameters are provided

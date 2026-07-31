@@ -9,7 +9,9 @@
         "LOKI_ORG_ID": "your-default-org-id",
         "LOKI_USERNAME": "your-username",
         "LOKI_PASSWORD": "your-password",
-        "LOKI_TOKEN": "your-bearer-token"
+        "LOKI_TOKEN": "your-bearer-token",
+        "LOKI_DEFAULT_START": "-30m",
+        "LOKI_DEFAULT_LIMIT": "50"
       },
       "disabled": false,
       "autoApprove": ["loki_query"]

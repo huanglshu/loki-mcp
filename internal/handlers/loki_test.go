@@ -35,7 +35,7 @@ func TestFormatLokiResults_TimestampParsing(t *testing.T) {
 	}
 
 	// Format the results
-	output, err := formatLokiResults(result)
+	output, err := formatLokiResults(result, "text")
 	if err != nil {
 		t.Fatalf("formatLokiResults failed: %v", err)
 	}
@@ -83,7 +83,7 @@ func TestFormatLokiResults_MultipleTimestamps(t *testing.T) {
 		},
 	}
 
-	output, err := formatLokiResults(result)
+	output, err := formatLokiResults(result, "text")
 	if err != nil {
 		t.Fatalf("formatLokiResults failed: %v", err)
 	}
@@ -119,7 +119,7 @@ func TestFormatLokiResults_InvalidTimestamp(t *testing.T) {
 		},
 	}
 
-	output, err := formatLokiResults(result)
+	output, err := formatLokiResults(result, "text")
 	if err != nil {
 		t.Fatalf("formatLokiResults failed: %v", err)
 	}
@@ -145,7 +145,7 @@ func TestFormatLokiResults_EmptyResult(t *testing.T) {
 		},
 	}
 
-	output, err := formatLokiResults(result)
+	output, err := formatLokiResults(result, "text")
 	if err != nil {
 		t.Fatalf("formatLokiResults failed: %v", err)
 	}
@@ -180,7 +180,7 @@ func TestFormatLokiResults_RecentTimestamp(t *testing.T) {
 		},
 	}
 
-	output, err := formatLokiResults(result)
+	output, err := formatLokiResults(result, "text")
 	if err != nil {
 		t.Fatalf("formatLokiResults failed: %v", err)
 	}
@@ -241,7 +241,7 @@ func TestFormatLokiResults_NoYear2262Bug(t *testing.T) {
 				},
 			}
 
-			output, err := formatLokiResults(result)
+			output, err := formatLokiResults(result, "text")
 			if err != nil {
 				t.Fatalf("formatLokiResults failed: %v", err)
 			}
@@ -256,5 +256,57 @@ func TestFormatLokiResults_NoYear2262Bug(t *testing.T) {
 				t.Errorf("Expected output to contain year %s, but got:\n%s", tc.expectedYear, output)
 			}
 		})
+	}
+}
+
+func TestGetDefaultStart(t *testing.T) {
+	t.Setenv(EnvLokiDefaultStart, "")
+	if got := getDefaultStart(); got != DefaultStart {
+		t.Fatalf("expected %q, got %q", DefaultStart, got)
+	}
+
+	t.Setenv(EnvLokiDefaultStart, "-30m")
+	if got := getDefaultStart(); got != "-30m" {
+		t.Fatalf("expected %q, got %q", "-30m", got)
+	}
+}
+
+func TestGetDefaultLimit(t *testing.T) {
+	t.Setenv(EnvLokiDefaultLimit, "")
+	if got := getDefaultLimit(); got != DefaultLimit {
+		t.Fatalf("expected %d, got %d", DefaultLimit, got)
+	}
+
+	t.Setenv(EnvLokiDefaultLimit, "50")
+	if got := getDefaultLimit(); got != 50 {
+		t.Fatalf("expected 50, got %d", got)
+	}
+
+	t.Setenv(EnvLokiDefaultLimit, "not-a-number")
+	if got := getDefaultLimit(); got != DefaultLimit {
+		t.Fatalf("expected fallback %d for invalid value, got %d", DefaultLimit, got)
+	}
+
+	t.Setenv(EnvLokiDefaultLimit, "0")
+	if got := getDefaultLimit(); got != DefaultLimit {
+		t.Fatalf("expected fallback %d for non-positive value, got %d", DefaultLimit, got)
+	}
+}
+
+func TestResolveDefaultStartUnix(t *testing.T) {
+	t.Setenv(EnvLokiDefaultStart, "-30m")
+	before := time.Now().Add(-31 * time.Minute).Unix()
+	got := resolveDefaultStartUnix()
+	after := time.Now().Add(-29 * time.Minute).Unix()
+	if got < before || got > after {
+		t.Fatalf("expected start around 30m ago, got %d (range %d..%d)", got, before, after)
+	}
+
+	t.Setenv(EnvLokiDefaultStart, "not-a-time")
+	got = resolveDefaultStartUnix()
+	before = time.Now().Add(-61 * time.Minute).Unix()
+	after = time.Now().Add(-59 * time.Minute).Unix()
+	if got < before || got > after {
+		t.Fatalf("expected fallback to -1h, got %d (range %d..%d)", got, before, after)
 	}
 }
